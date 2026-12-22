@@ -9,9 +9,8 @@ const text = s => s.replace(/<!\[CDATA\[|\]\]>/g, "").replace(/<[^>]+>/g, " ")
 const all = (html, re) => [...html.matchAll(re)].map(m => text(m[1]));
 
 const SOURCES = [
-  { name: "구글", tag: "한국", link: "https://www.google.com/search?q=",
-    url: "https://trends.google.com/trending/rss?geo=KR",
-    read: h => all(h, /<item>[\s\S]*?<title>([\s\S]*?)<\/title>/g) },
+  // 나무위키는 자동 접속을 막아서 주소 없이 seed.json 만 씁니다.
+  { name: "나무위키", tag: "", link: "https://namu.wiki/Go?q=" },
   { name: "에펨코리아", tag: "남성향", link: "https://www.fmkorea.com/search.php?act=IS&is_keyword=",
     url: "https://www.fmkorea.com/",
     read: h => all(h, /data-keyword="([^"]+)"/g) },
@@ -26,7 +25,7 @@ const get = async url => {
   return r;
 };
 
-// 에펨코리아는 GitHub 서버를 막아서, 매일 아침 업데이트할 때 seed.json 에 넣어 둔 순위를 씁니다.
+// 나무위키와 에펨코리아는 매일 아침 업데이트할 때 seed.json 에 넣어 둔 순위를 씁니다.
 const seed = await readFile(new URL("./seed.json", import.meta.url), "utf8").then(JSON.parse).catch(() => []);
 let before = [];
 if (process.env.PREV) before = await get(process.env.PREV).then(r => r.json()).catch(() => []);
@@ -36,6 +35,7 @@ const at = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "nu
 const now = `${at.month}/${at.day} ${at.hour}:${at.minute}`;
 
 const lists = await Promise.all(SOURCES.map(async ({ name, tag, link, url, read }) => {
+  if (!url) return seed.find(s => s.name === name);
   try {
     const words = [...new Set(read(await (await get(url)).text()))].filter(w => w && w.length <= 40).slice(0, 10);
     if (words.length < 5) throw new Error(`검색어 ${words.length}개만 읽힘`);
