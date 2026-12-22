@@ -1,0 +1,39 @@
+name: 홈페이지 업데이트
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "7,37 * * * *" # 30분마다
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: pages
+        uses: actions/configure-pages@v6
+      - name: 썸네일 풀기
+        run: |
+          mkdir -p site/thumbs
+          for z in packs/*.zip; do unzip -qo "$z" -d site/thumbs; done
+          ls site/thumbs | wc -l
+      - name: 인기 검색어 가져오기
+        run: node scripts/trends.mjs
+        env:
+          PREV: ${{ steps.pages.outputs.base_url }}/trends.json
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5
