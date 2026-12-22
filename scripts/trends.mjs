@@ -1,6 +1,6 @@
 // 인기 검색어 10개씩을 가져와 site/trends.json 으로 저장합니다.
 // 한 곳이 실패하면 지금 홈페이지에 있는 마지막 순위와 시각을 그대로 씁니다.
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 
 const text = s => s.replace(/<!\[CDATA\[|\]\]>/g, "").replace(/<[^>]+>/g, " ")
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
@@ -26,6 +26,8 @@ const get = async url => {
   return r;
 };
 
+// 에펨코리아는 GitHub 서버를 막아서, 매일 아침 업데이트할 때 seed.json 에 넣어 둔 순위를 씁니다.
+const seed = await readFile(new URL("./seed.json", import.meta.url), "utf8").then(JSON.parse).catch(() => []);
 let before = [];
 if (process.env.PREV) before = await get(process.env.PREV).then(r => r.json()).catch(() => []);
 
@@ -41,7 +43,7 @@ const lists = await Promise.all(SOURCES.map(async ({ name, tag, link, url, read 
     return { name, tag, link, at: now, words };
   } catch (e) {
     console.log(`::warning::${name} 실패 (${e.message}), 지난 순위를 유지합니다`);
-    return Array.isArray(before) ? before.find(b => b.name === name) : undefined;
+    return seed.find(s => s.name === name) ?? (Array.isArray(before) ? before.find(b => b.name === name) : undefined);
   }
 }));
 
